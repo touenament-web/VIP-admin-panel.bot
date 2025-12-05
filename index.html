@@ -1,0 +1,598 @@
+<!-- START OF FILE admin_panel.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mobile Admin Panel (Chat Enabled)</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #ffd700;
+            --bg: #121212;
+            --card-bg: #1e1e1e;
+            --text: #ffffff;
+            --text-sec: #b0b0b0;
+            --success: #00c851;
+            --danger: #ff4444;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding-bottom: 80px; }
+
+        #login-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; background: var(--bg); z-index: 1000; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; }
+        .login-box { width: 100%; max-width: 350px; text-align: center; }
+        
+        .container { padding: 15px; }
+        .hidden { display: none !important; }
+        .section { display: none; }
+        .section.active { display: block; }
+
+        input, select, textarea { width: 100%; padding: 12px; margin: 5px 0; background: #333; border: 1px solid #444; color: white; border-radius: 8px; }
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-primary { background: var(--primary); color: #000; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-sm { padding: 5px 10px; font-size: 0.8em; width: auto; display: inline-block; margin-top: 5px; }
+        .btn-copy { background: #333; border: 1px solid var(--primary); color: var(--primary); padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 0.8em; margin-left: 5px; }
+        
+        .card { background: var(--card-bg); padding: 15px; border-radius: 10px; margin-bottom: 15px; border-left: 4px solid var(--primary); }
+        .card-row { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9em; }
+        
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; background: var(--card-bg); display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid #333; z-index: 100; }
+        .nav-item { color: var(--text-sec); text-align: center; font-size: 0.8em; }
+        .nav-item.active { color: var(--primary); }
+        .nav-item i { font-size: 1.4em; display: block; margin-bottom: 4px; }
+
+        .setting-group { margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+        .setting-group label { font-size: 0.8em; color: var(--primary); }
+
+        /* Admin Chat Modal */
+        #admin-chat-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 2000; display:flex; flex-direction:column; }
+        .admin-chat-header { padding: 15px; background: #222; display:flex; justify-content:space-between; align-items:center; }
+        .admin-chat-body { flex:1; overflow-y:auto; padding:15px; display:flex; flex-direction:column; gap:10px; }
+        .ac-msg { padding:8px 12px; border-radius:10px; max-width:80%; word-wrap:break-word; }
+        .ac-user { background:#444; align-self:flex-start; color:white; }
+        .ac-admin { background:var(--primary); align-self:flex-end; color:black; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-box">
+            <i class="fas fa-user-secret" style="font-size: 60px; color: var(--primary); margin-bottom: 20px;"></i>
+            <h2>ADMIN ACCESS</h2>
+            <p style="color:var(--text-sec); margin-bottom:10px;">Connecting to Database...</p>
+            <input type="password" id="admin-pass" placeholder="PIN (1234)">
+            <button class="btn btn-primary" onclick="window.login()">Enter Panel</button>
+        </div>
+    </div>
+
+    <div id="main-app" class="hidden">
+        <div style="padding: 15px; background: var(--card-bg); display:flex; justify-content:space-between; align-items:center;">
+            <h3>Admin Dashboard</h3>
+            <button onclick="location.reload()" style="background:none; border:none; color:red;"><i class="fas fa-sign-out-alt"></i></button>
+        </div>
+
+        <div class="container">
+            <!-- Home -->
+            <div id="dash-section" class="section active">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px;">
+                    <div class="card" style="text-align:center;">
+                        <h2 id="total-users">0</h2>
+                        <small>Users</small>
+                    </div>
+                    <div class="card" style="text-align:center; border-left-color:var(--danger);">
+                        <h2 id="pending-deps" style="color:var(--danger)">0</h2>
+                        <small>Pending</small>
+                    </div>
+                </div>
+
+                <!-- BONUS CODE SECTION -->
+                <div class="card" style="border-left-color: #00c851;">
+                    <h3><i class="fas fa-gift"></i> Create Bonus Code</h3>
+                    <input type="text" id="bonus-code-txt" placeholder="Code (e.g. VIP500)">
+                    <div style="display:flex; gap:10px;">
+                        <input type="number" id="bonus-amount" placeholder="Amount (TK)">
+                        <input type="number" id="bonus-limit" placeholder="User Limit (e.g. 50)">
+                    </div>
+                    <button class="btn btn-success" onclick="window.createBonusCode()">Generate Code</button>
+                    
+                    <div style="margin-top:15px;">
+                        <h4>Active Codes:</h4>
+                        <div id="bonus-list"></div>
+                    </div>
+                </div>
+
+                <h3>User Management</h3>
+                <div id="user-list"></div>
+            </div>
+
+            <!-- Deposits -->
+            <div id="dep-section" class="section">
+                <h3>Pending Deposits</h3>
+                <div id="deposit-list"></div>
+            </div>
+
+            <!-- Games -->
+            <div id="game-section" class="section">
+                <h3>Add Game</h3>
+                <div class="card">
+                    <select id="game-type" onchange="window.togglePrice()">
+                        <option value="free">Free Game</option>
+                        <option value="vip">VIP Game</option>
+                    </select>
+                    <input type="text" id="game-title" placeholder="Game Title">
+                    <input type="text" id="game-img" placeholder="Image URL">
+                    
+                    <!-- Feature: Win Link for Free Games -->
+                    <div id="win-link-div">
+                        <input type="text" id="game-win-link" placeholder="Win Proof Link (Telegram)">
+                    </div>
+
+                    <div id="price-div" class="hidden">
+                        <input type="number" id="game-price" placeholder="Price (TK)">
+                    </div>
+                    <button class="btn btn-primary" onclick="window.addGame()">Post Game</button>
+                </div>
+                <h3>All Games</h3>
+                <div id="games-list"></div>
+            </div>
+
+            <!-- ORDERS / SALES SECTION -->
+            <div id="order-section" class="section">
+                <h3>Purchased Games (Delivery)</h3>
+                <div id="sales-list"></div>
+            </div>
+
+            <!-- Settings -->
+            <div id="set-section" class="section">
+                <h3>Update Numbers & Logos</h3>
+                <div class="card">
+                    <div class="setting-group">
+                        <label>Bkash</label>
+                        <input type="text" id="set-bkash" placeholder="Bkash Number">
+                        <input type="text" id="set-bkash-logo" placeholder="Bkash Logo URL (Optional)">
+                    </div>
+                    <div class="setting-group">
+                        <label>Nagad</label>
+                        <input type="text" id="set-nagad" placeholder="Nagad Number">
+                        <input type="text" id="set-nagad-logo" placeholder="Nagad Logo URL (Optional)">
+                    </div>
+                    <div class="setting-group">
+                        <label>Rocket</label>
+                        <input type="text" id="set-rocket" placeholder="Rocket Number">
+                        <input type="text" id="set-rocket-logo" placeholder="Rocket Logo URL (Optional)">
+                    </div>
+                    <div class="setting-group">
+                        <label>Binance</label>
+                        <input type="text" id="set-binance" placeholder="Binance ID">
+                        <input type="text" id="set-binance-logo" placeholder="Binance Logo URL (Optional)">
+                    </div>
+                    <button class="btn btn-success" onclick="window.saveSettings()">Save Settings</button>
+                </div>
+                <h3>Links & Notice</h3>
+                <div class="card">
+                    <label style="color:var(--primary); font-size:0.8em;">Deposit Tutorial Video Link (YouTube)</label>
+                    <input type="text" id="set-dep-video" placeholder="Video Link">
+                    
+                    <input type="text" id="set-tg-ch" placeholder="Telegram Channel Link">
+                    <input type="text" id="set-tg-sup" placeholder="Telegram Support ID Link">
+                    <textarea id="set-notice" rows="3" placeholder="Notice Text"></textarea>
+                    <button class="btn btn-primary" onclick="window.saveSettings()">Update Info</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Chat Popup -->
+    <div id="admin-chat-modal" class="hidden">
+        <div class="admin-chat-header">
+            <h3 id="chat-user-title">Chat with User</h3>
+            <button onclick="window.closeAdminChat()" style="background:red; border:none; color:white; padding:5px 10px; border-radius:5px;">Close</button>
+        </div>
+        <div id="admin-chat-box" class="admin-chat-body"></div>
+        <div style="padding:10px; background:#333; display:flex; gap:10px;">
+            <input type="text" id="admin-chat-input" placeholder="Reply..." style="margin:0;">
+            <button onclick="window.sendAdminChat()" class="btn-primary" style="width:60px; margin:0;">Send</button>
+        </div>
+    </div>
+
+    <!-- Nav -->
+    <div class="bottom-nav hidden" id="nav-bar">
+        <div class="nav-item active" onclick="window.nav('dash')"><i class="fas fa-home"></i></div>
+        <div class="nav-item" onclick="window.nav('dep')"><i class="fas fa-wallet"></i></div>
+        <div class="nav-item" onclick="window.nav('game')"><i class="fas fa-gamepad"></i></div>
+        <div class="nav-item" onclick="window.nav('order')"><i class="fas fa-shopping-cart"></i></div> 
+        <div class="nav-item" onclick="window.nav('set')"><i class="fas fa-cog"></i></div>
+    </div>
+
+    <!-- Firebase Script -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyABD3PikJAi1swoYCAHGaLt3KaHVIK7LgM",
+            authDomain: "vip-club-d73d0.firebaseapp.com",
+            databaseURL: "https://vip-club-d73d0-default-rtdb.firebaseio.com",
+            projectId: "vip-club-d73d0",
+            storageBucket: "vip-club-d73d0.firebasestorage.app",
+            messagingSenderId: "645655135208",
+            appId: "1:645655135208:web:9a9d5d3d19433685469a5d",
+            measurementId: "G-VYSGK6VFGK"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        
+        let DB = {
+            users: [],
+            deposits: [],
+            games: [],
+            settings: {},
+            salesLog: [],
+            bonusCodes: []
+        };
+
+        let currentChatEmail = null;
+
+        const dbRef = ref(db, 'vt_data');
+        onValue(dbRef, (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                DB.users = data.users || [];
+                DB.deposits = data.deposits || [];
+                DB.games = data.games || [];
+                DB.settings = data.settings || {};
+                DB.salesLog = data.salesLog || [];
+                DB.bonusCodes = data.bonusCodes || [];
+                refreshData();
+
+                if(currentChatEmail) {
+                    renderAdminChat(currentChatEmail);
+                }
+            }
+        });
+
+        window.saveDB = function() {
+            set(ref(db, 'vt_data'), DB)
+                .then(() => console.log("Data synced"))
+                .catch((err) => alert("Error saving: " + err.message));
+        }
+
+        window.login = function() {
+            if(document.getElementById('admin-pass').value === '1234') {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                document.getElementById('nav-bar').classList.remove('hidden');
+                refreshData();
+            } else { alert("Wrong PIN"); }
+        }
+
+        window.nav = function(screen) {
+            document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.getElementById(screen + '-section').classList.add('active');
+            const map = {'dash':0, 'dep':1, 'game':2, 'order':3, 'set':4};
+            document.querySelectorAll('.nav-item')[map[screen]].classList.add('active');
+            refreshData();
+        }
+
+        function refreshData() {
+            document.getElementById('total-users').innerText = DB.users.length;
+            const pending = DB.deposits.filter(d => d.status === 'pending');
+            document.getElementById('pending-deps').innerText = pending.length;
+            renderDeposits();
+            renderUsers();
+            renderGames();
+            renderSales();
+            renderBonusCodes();
+            fillSettings();
+        }
+
+        window.createBonusCode = function() {
+            const code = document.getElementById('bonus-code-txt').value.trim();
+            const amount = parseInt(document.getElementById('bonus-amount').value);
+            const limit = parseInt(document.getElementById('bonus-limit').value);
+
+            if(!code || !amount || !limit) return alert("Fill all fields");
+
+            const newCode = { code: code, amount: amount, limit: limit, used: 0, claimedBy: [] };
+
+            if(!DB.bonusCodes) DB.bonusCodes = [];
+            DB.bonusCodes.push(newCode);
+            window.saveDB();
+            alert("Code Created!");
+            document.getElementById('bonus-code-txt').value = "";
+        }
+
+        function renderBonusCodes() {
+            const list = document.getElementById('bonus-list');
+            list.innerHTML = '';
+            if(!DB.bonusCodes || DB.bonusCodes.length === 0) {
+                list.innerHTML = '<small>No active codes</small>';
+                return;
+            }
+            DB.bonusCodes.forEach((b, i) => {
+                list.innerHTML += `
+                    <div style="background:#333; padding:8px; margin-bottom:5px; border-radius:5px; display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <strong style="color:var(--primary)">${b.code}</strong> (${b.amount} TK)<br>
+                            <small>Used: ${b.used} / ${b.limit}</small>
+                        </div>
+                        <button class="btn-danger btn-sm" onclick="window.deleteBonus(${i})"><i class="fas fa-trash"></i></button>
+                    </div>
+                `;
+            });
+        }
+
+        window.deleteBonus = function(index) {
+            if(confirm("Delete this code?")) {
+                DB.bonusCodes.splice(index, 1);
+                window.saveDB();
+            }
+        }
+
+        // --- USER MANAGEMENT (ADD/CUT, DELETE & CHAT) ---
+        function renderUsers() {
+            const list = document.getElementById('user-list');
+            list.innerHTML = '';
+            DB.users.slice().reverse().slice(0, 10).forEach((u) => {
+                const hasChat = u.chat && u.chat.length > 0;
+                const chatBtnStyle = hasChat ? "border:1px solid #00c851; color:#00c851;" : "color:white;";
+                
+                list.innerHTML += `
+                    <div class="card" style="padding:10px; font-size:0.9em;">
+                        <div style="display:flex; justify-content:space-between;">
+                            <span>${u.username}</span>
+                            <strong style="color:var(--primary)">৳${u.balance}</strong>
+                        </div>
+                        <div style="color:#777; margin-bottom:5px;">${u.email}</div>
+                        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                            <button class="btn-copy" onclick="window.manageBalance('${u.email}')">
+                                <i class="fas fa-coins"></i> Balance
+                            </button>
+                            <button class="btn-copy" style="${chatBtnStyle}" onclick="window.openAdminChat('${u.email}')">
+                                <i class="fas fa-comments"></i> Chat
+                            </button>
+                            <button class="btn-danger btn-sm" onclick="window.deleteUser('${u.email}')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        // --- ADMIN CHAT FUNCTIONS ---
+        window.openAdminChat = function(email) {
+            currentChatEmail = email;
+            document.getElementById('admin-chat-modal').classList.remove('hidden');
+            document.getElementById('chat-user-title').innerText = email;
+            renderAdminChat(email);
+        }
+
+        window.closeAdminChat = function() {
+            document.getElementById('admin-chat-modal').classList.add('hidden');
+            currentChatEmail = null;
+        }
+
+        function renderAdminChat(email) {
+            const box = document.getElementById('admin-chat-box');
+            box.innerHTML = '';
+            const user = DB.users.find(u => u.email === email);
+            if(!user || !user.chat || user.chat.length === 0) {
+                box.innerHTML = '<small style="text-align:center;">No messages</small>';
+                return;
+            }
+            
+            user.chat.forEach(m => {
+                const cls = m.sender === 'admin' ? 'ac-admin' : 'ac-user';
+                box.innerHTML += `<div class="ac-msg ${cls}">${m.text}</div>`;
+            });
+            box.scrollTop = box.scrollHeight;
+        }
+
+        window.sendAdminChat = function() {
+            const txt = document.getElementById('admin-chat-input').value.trim();
+            if(!txt || !currentChatEmail) return;
+
+            const idx = DB.users.findIndex(u => u.email === currentChatEmail);
+            if(idx === -1) return;
+
+            if(!DB.users[idx].chat) DB.users[idx].chat = [];
+            DB.users[idx].chat.push({
+                text: txt,
+                sender: 'admin',
+                time: Date.now()
+            });
+
+            document.getElementById('admin-chat-input').value = '';
+            saveDB();
+            renderAdminChat(currentChatEmail);
+        }
+
+        window.manageBalance = function(email) {
+            const userIndex = DB.users.findIndex(u => u.email === email);
+            if(userIndex === -1) return alert("User not found");
+
+            const action = prompt("Type 'ADD' to give money, 'CUT' to take money:");
+            if(!action) return;
+
+            if(action.toUpperCase() === 'ADD') {
+                const amount = prompt("Enter amount to ADD:");
+                if(amount) {
+                    DB.users[userIndex].balance += parseInt(amount);
+                    window.saveDB();
+                    alert("Balance Added!");
+                }
+            } else if (action.toUpperCase() === 'CUT') {
+                const amount = prompt("Enter amount to DEDUCT:");
+                if(amount) {
+                    DB.users[userIndex].balance -= parseInt(amount);
+                    if(DB.users[userIndex].balance < 0) DB.users[userIndex].balance = 0;
+                    window.saveDB();
+                    alert("Balance Deducted!");
+                }
+            }
+        }
+
+        window.deleteUser = function(email) {
+            if(confirm("Are you sure? This user will be permanently deleted and cannot login.")) {
+                const userIndex = DB.users.findIndex(u => u.email === email);
+                if(userIndex !== -1) {
+                    DB.users.splice(userIndex, 1);
+                    window.saveDB();
+                    alert("User Deleted!");
+                }
+            }
+        }
+
+        // --- SALES & DELIVERY MESSAGES ---
+        function renderSales() {
+            const list = document.getElementById('sales-list');
+            list.innerHTML = '';
+            const logs = DB.salesLog.slice().reverse();
+            if(logs.length === 0) {
+                list.innerHTML = '<p style="text-align:center;">No Purchases Yet</p>';
+                return;
+            }
+            logs.forEach(log => {
+                list.innerHTML += `
+                    <div class="card">
+                        <div class="card-row"><strong style="color:var(--primary)">${log.game}</strong> <span>${log.price} TK</span></div>
+                        <div class="card-row"><span>User:</span> ${log.buyer}</div>
+                        <div style="background:#333; padding:8px; border-radius:5px; margin-top:5px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <span style="font-size:0.9em; color:#ddd;">Gmail: ${log.contact}</span>
+                                <button class="btn-copy" onclick="window.copyText('${log.contact}')"><i class="fas fa-copy"></i></button>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary btn-sm" onclick="window.openAdminChat('${log.buyer}')" style="width:100%; margin-top:5px;">
+                            <i class="fas fa-comments"></i> Deliver via Chat
+                        </button>
+                        <div style="text-align:right; font-size:0.7em; color:#777; margin-top:5px;">${log.date}</div>
+                    </div>
+                `;
+            });
+        }
+
+        window.copyText = function(text) {
+            navigator.clipboard.writeText(text).then(() => { alert("Copied: " + text); });
+        }
+
+        function renderDeposits() {
+            const list = document.getElementById('deposit-list');
+            list.innerHTML = '';
+            const pending = DB.deposits.map((d, i) => ({...d, originIndex: i})).filter(d => d.status === 'pending');
+            if(pending.length === 0) list.innerHTML = '<p style="text-align:center;">No Pending Requests</p>';
+            pending.forEach(d => {
+                list.innerHTML += `
+                    <div class="card">
+                        <div class="card-row"><strong>${d.method}</strong> <span style="color:var(--primary); font-size:1.2em;">৳${d.amount}</span></div>
+                        <div class="card-row"><span>User:</span> ${d.userEmail}</div>
+                        <div class="card-row"><span>Sender:</span> ${d.sender}</div>
+                        <div class="card-row"><span>TrxID:</span> ${d.trx}</div>
+                        <div class="btn-group">
+                            <button class="btn btn-success" onclick="window.approveDeposit(${d.originIndex})">Accept</button>
+                            <button class="btn btn-danger" onclick="window.rejectDeposit(${d.originIndex})">Reject</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        window.approveDeposit = function(index) {
+            const deposit = DB.deposits[index];
+            const userIndex = DB.users.findIndex(u => u.email === deposit.userEmail);
+            if(userIndex === -1) return alert("User not found!");
+            if(confirm(`Confirm adding ${deposit.amount} TK?`)) {
+                DB.users[userIndex].balance += parseInt(deposit.amount);
+                DB.deposits[index].status = 'success';
+                window.saveDB();
+                alert("Balance Added!");
+            }
+        }
+
+        window.rejectDeposit = function(index) {
+            if(confirm("Reject this request?")) {
+                DB.deposits[index].status = 'cancel';
+                window.saveDB();
+            }
+        }
+
+        window.togglePrice = function() {
+            const type = document.getElementById('game-type').value;
+            document.getElementById('price-div').classList.toggle('hidden', type === 'free');
+            document.getElementById('win-link-div').classList.toggle('hidden', type === 'vip');
+        }
+
+        window.addGame = function() {
+            const type = document.getElementById('game-type').value;
+            const title = document.getElementById('game-title').value;
+            const img = document.getElementById('game-img').value;
+            const price = document.getElementById('game-price').value;
+            const winLink = document.getElementById('game-win-link').value;
+
+            DB.games.push({ 
+                id: Date.now(), 
+                type, 
+                title, 
+                img, 
+                price: parseInt(price) || 0,
+                winLink: winLink || ''
+            });
+            window.saveDB();
+            alert("Game Added");
+        }
+
+        function renderGames() {
+            const list = document.getElementById('games-list');
+            list.innerHTML = '';
+            DB.games.slice().reverse().forEach((g, i) => {
+                list.innerHTML += `<div class="card" style="display:flex; align-items:center; gap:10px;"><img src="${g.img}" width="40"><div style="flex:1;">${g.title} (${g.type})</div><button style="background:red; color:white; border:none; padding:5px;" onclick="window.deleteGame(${DB.games.indexOf(g)})"><i class="fas fa-trash"></i></button></div>`;
+            });
+        }
+        
+        window.deleteGame = function(index) {
+            if(confirm("Delete Game?")) {
+                DB.games.splice(index, 1);
+                window.saveDB();
+            }
+        }
+
+        function fillSettings() {
+            document.getElementById('set-bkash').value = DB.settings.bkash || '';
+            document.getElementById('set-bkash-logo').value = DB.settings.bkashLogo || '';
+            document.getElementById('set-nagad').value = DB.settings.nagad || '';
+            document.getElementById('set-nagad-logo').value = DB.settings.nagadLogo || '';
+            document.getElementById('set-rocket').value = DB.settings.rocket || '';
+            document.getElementById('set-rocket-logo').value = DB.settings.rocketLogo || '';
+            document.getElementById('set-binance').value = DB.settings.binance || '';
+            document.getElementById('set-binance-logo').value = DB.settings.binanceLogo || '';
+            document.getElementById('set-tg-ch').value = DB.settings.tgChannel || '';
+            document.getElementById('set-tg-sup').value = DB.settings.tgSupport || '';
+            document.getElementById('set-notice').value = DB.settings.notice || '';
+            document.getElementById('set-dep-video').value = DB.settings.depVideo || '';
+        }
+
+        window.saveSettings = function() {
+            DB.settings.bkash = document.getElementById('set-bkash').value;
+            DB.settings.bkashLogo = document.getElementById('set-bkash-logo').value;
+            DB.settings.nagad = document.getElementById('set-nagad').value;
+            DB.settings.nagadLogo = document.getElementById('set-nagad-logo').value;
+            DB.settings.rocket = document.getElementById('set-rocket').value;
+            DB.settings.rocketLogo = document.getElementById('set-rocket-logo').value;
+            DB.settings.binance = document.getElementById('set-binance').value;
+            DB.settings.binanceLogo = document.getElementById('set-binance-logo').value;
+            DB.settings.tgChannel = document.getElementById('set-tg-ch').value;
+            DB.settings.tgSupport = document.getElementById('set-tg-sup').value;
+            DB.settings.notice = document.getElementById('set-notice').value;
+            DB.settings.depVideo = document.getElementById('set-dep-video').value;
+            window.saveDB();
+            alert("Settings Saved");
+        }
+    </script>
+</body>
+</html>
